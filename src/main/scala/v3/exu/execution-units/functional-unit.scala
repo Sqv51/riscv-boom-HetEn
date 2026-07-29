@@ -24,7 +24,6 @@ import org.chipsalliance.cde.config.Parameters
 import freechips.rocketchip.util._
 import freechips.rocketchip.tile
 import freechips.rocketchip.rocket.{PipelinedMultiplier,BP,BreakpointUnit,Causes,CSR}
-import freechips.rocketchip.rocket.ALU._
 
 import boom.v3.common._
 import boom.v3.ifu._
@@ -779,12 +778,11 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val op_fn = io.req.bits.uop.ctrl.op_fcn
-  val cmd_hi_seed =
-    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
-  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
-  val rhs_signed_seed = op_fn === FN_MULH
-  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val mule_funct3 = io.req.bits.uop.inst(14, 12)
+  val cmd_hi_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U) || (mule_funct3 === 3.U)
+  val lhs_signed_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U)
+  val rhs_signed_seed = mule_funct3 === 1.U
+  val cmd_half_seed = mule_funct3 === 4.U
   val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
 
   val a_abs = absOperand(req_a, lhs_signed_seed)
@@ -975,12 +973,11 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val op_fn = io.req.bits.uop.ctrl.op_fcn
-  val cmd_hi_seed =
-    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
-  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
-  val rhs_signed_seed = op_fn === FN_MULH
-  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val mule_funct3 = io.req.bits.uop.inst(14, 12)
+  val cmd_hi_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U) || (mule_funct3 === 3.U)
+  val lhs_signed_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U)
+  val rhs_signed_seed = mule_funct3 === 1.U
+  val cmd_half_seed = mule_funct3 === 4.U
   val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
 
   val a_abs = absOperand(req_a, lhs_signed_seed)
@@ -1243,12 +1240,11 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val op_fn = io.req.bits.uop.ctrl.op_fcn
-  val cmd_hi_seed =
-    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
-  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
-  val rhs_signed_seed = op_fn === FN_MULH
-  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val mule_funct3 = io.req.bits.uop.inst(14, 12)
+  val cmd_hi_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U) || (mule_funct3 === 3.U)
+  val lhs_signed_seed = (mule_funct3 === 1.U) || (mule_funct3 === 2.U)
+  val rhs_signed_seed = mule_funct3 === 1.U
+  val cmd_half_seed = mule_funct3 === 4.U
   val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
 
   val a_abs = absOperand(req_a, lhs_signed_seed)

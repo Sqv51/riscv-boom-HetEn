@@ -160,21 +160,9 @@ object X64Decode extends DecodeConstants
  */
 object XDecode extends DecodeConstants
 {
-  private val MULE2N = BitPat("b0001101??????????000?????0001011")
-  private val MULE2NH = BitPat("b0001101??????????001?????0001011")
-  private val MULE2NHSU = BitPat("b0001101??????????010?????0001011")
-  private val MULE2NHU = BitPat("b0001101??????????011?????0001011")
-  private val MULE2NW = BitPat("b0001101??????????100?????0001011")
-  private val MULE3N = BitPat("b0001110??????????000?????0001011")
-  private val MULE3NH = BitPat("b0001110??????????001?????0001011")
-  private val MULE3NHSU = BitPat("b0001110??????????010?????0001011")
-  private val MULE3NHU = BitPat("b0001110??????????011?????0001011")
-  private val MULE3NW = BitPat("b0001110??????????100?????0001011")
-  private val MULE5N = BitPat("b0001111??????????000?????0001011")
-  private val MULE5NH = BitPat("b0001111??????????001?????0001011")
-  private val MULE5NHSU = BitPat("b0001111??????????010?????0001011")
-  private val MULE5NHU = BitPat("b0001111??????????011?????0001011")
-  private val MULE5NW = BitPat("b0001111??????????100?????0001011")
+  private val MULE2N = BitPat("b0001101??????????????????0001011")
+  private val MULE3N = BitPat("b0001110??????????????????0001011")
+  private val MULE5N = BitPat("b0001111??????????????????0001011")
 
            //                                                                  frs3_en                        wakeup_delay
            //     is val inst?                                                 |  imm sel                     |    bypassable (aka, known/fixed latency)
@@ -232,20 +220,8 @@ object XDecode extends DecodeConstants
   REMW    -> List(Y, N, X, uopREMW , IQT_INT, FU_DIV , RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
   REMUW   -> List(Y, N, X, uopREMUW, IQT_INT, FU_DIV , RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
   MULE2N  -> List(Y, N, X, uopMULE2N,IQT_INT, FU_MULE2N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE2NH -> List(Y, N, X, uopMULE2NH,IQT_INT, FU_MULE2N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE2NHU -> List(Y, N, X, uopMULE2NHU,IQT_INT, FU_MULE2N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE2NHSU -> List(Y, N, X, uopMULE2NHSU,IQT_INT, FU_MULE2N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE2NW -> List(Y, N, X, uopMULE2NW,IQT_INT, FU_MULE2N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
   MULE3N  -> List(Y, N, X, uopMULE3N,IQT_INT, FU_MULE3N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE3NH -> List(Y, N, X, uopMULE3NH,IQT_INT, FU_MULE3N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE3NHU -> List(Y, N, X, uopMULE3NHU,IQT_INT, FU_MULE3N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE3NHSU -> List(Y, N, X, uopMULE3NHSU,IQT_INT, FU_MULE3N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE3NW -> List(Y, N, X, uopMULE3NW,IQT_INT, FU_MULE3N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
   MULE5N  -> List(Y, N, X, uopMULE5N,IQT_INT, FU_MULE5N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE5NH -> List(Y, N, X, uopMULE5NH,IQT_INT, FU_MULE5N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE5NHU -> List(Y, N, X, uopMULE5NHU,IQT_INT, FU_MULE5N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE5NHSU -> List(Y, N, X, uopMULE5NHSU,IQT_INT, FU_MULE5N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
-  MULE5NW -> List(Y, N, X, uopMULE5NW,IQT_INT, FU_MULE5N, RT_FIX, RT_FIX, RT_FIX, N, IS_X, N, N, N, N, N, M_X  , 0.U, N, N, N, N, N, CSR.N),
 
   AUIPC   -> List(Y, N, X, uopAUIPC, IQT_INT, FU_JMP , RT_FIX, RT_X  , RT_X  , N, IS_U, N, N, N, N, N, M_X  , 1.U, N, N, N, N, N, CSR.N), // use BRU for the PC read
   JAL     -> List(Y, N, X, uopJAL  , IQT_INT, FU_JMP , RT_FIX, RT_X  , RT_X  , N, IS_J, N, N, N, N, N, M_X  , 1.U, N, N, N, N, N, CSR.N),
