@@ -24,6 +24,7 @@ import org.chipsalliance.cde.config.Parameters
 import freechips.rocketchip.util._
 import freechips.rocketchip.tile
 import freechips.rocketchip.rocket.{PipelinedMultiplier,BP,BreakpointUnit,Causes,CSR}
+import freechips.rocketchip.rocket.ALU._
 
 import boom.v3.common._
 import boom.v3.ifu._
@@ -744,6 +745,8 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val r_uop          = Reg(new MicroOp())
   val sign_r         = RegInit(false.B)
+  val cmd_hi_r       = RegInit(false.B)
+  val cmd_half_r     = RegInit(false.B)
   val chunk1_valid_r = RegInit(false.B)
   val multiplicand_r = Reg(UInt(xLen.W))
   val chunk0_r       = Reg(UInt(chunkWidth.W))
@@ -763,8 +766,8 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
     (sum, carry)
   }
 
-  private def absSigned(value: UInt): UInt = {
-    Mux(value(xLen - 1), (~value).asUInt + 1.U, value)
+  private def absOperand(value: UInt, signed: Bool): UInt = {
+    Mux(signed && value(xLen - 1), (~value).asUInt + 1.U, value)
   }
 
   private def shiftChunk(value: UInt, upperHalf: Bool): UInt = {
@@ -776,8 +779,16 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val a_abs = absSigned(req_a)
-  val b_abs = absSigned(req_b)
+  val op_fn = io.req.bits.uop.ctrl.op_fcn
+  val cmd_hi_seed =
+    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
+  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
+  val rhs_signed_seed = op_fn === FN_MULH
+  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
+
+  val a_abs = absOperand(req_a, lhs_signed_seed)
+  val b_abs = absOperand(req_b, rhs_signed_seed)
 
   val a_low_nonzero  = a_abs(chunkWidth - 1, 0) =/= 0.U
   val a_high_nonzero = a_abs(xLen - 1, chunkWidth) =/= 0.U
@@ -792,8 +803,6 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val chunk_seed        = Mux(choose_a_as_chunk, a_abs, b_abs)
   val multiplicand_seed = Mux(choose_a_as_chunk, b_abs, a_abs)
-  val sign_seed         = req_a(xLen - 1) ^ req_b(xLen - 1)
-
   val chunk_low_seed    = chunk_seed(chunkWidth - 1, 0)
   val chunk_high_seed   = chunk_seed(xLen - 1, chunkWidth)
   val low_nonzero_seed  = chunk_low_seed =/= 0.U
@@ -836,8 +845,11 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
   val feedback0           = csa(acc_sum_r, acc_carry_r, chunk_sum_shifted)
   val feedback1           = csa(feedback0._1, feedback0._2, chunk_carry_shifted)
   val final_product       = feedback1._1 + feedback1._2
-  val final_mag_result    = final_product(xLen - 1, 0)
-  val final_result        = Mux(sign_r, (~final_mag_result).asUInt + 1.U, final_mag_result)
+  val signed_product      = Mux(sign_r, (~final_product).asUInt + 1.U, final_product)
+  val final_low_result    = signed_product(xLen - 1, 0)
+  val final_high_result   = signed_product(prodWidth - 1, xLen)
+  val final_word_result   = Cat(Fill(xLen - 32, final_low_result(31)), final_low_result(31, 0))
+  val final_result        = Mux(cmd_hi_r, final_high_result, Mux(cmd_half_r, final_word_result, final_low_result))
 
   when (state =/= sIdle) {
     r_uop.br_mask := GetNewBrMask(io.brupdate, r_uop)
@@ -864,6 +876,8 @@ class FoldedMule2NUnit(dataWidth: Int)(implicit p: Parameters)
           r_uop := io.req.bits.uop
           r_uop.br_mask := GetNewBrMask(io.brupdate, io.req.bits.uop)
           sign_r := sign_seed
+          cmd_hi_r := cmd_hi_seed
+          cmd_half_r := cmd_half_seed
           multiplicand_r := multiplicand_seed
           chunk0_r := chunk0_seed
           chunk1_r := chunk1_seed
@@ -926,6 +940,8 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val r_uop          = Reg(new MicroOp())
   val sign_r         = RegInit(false.B)
+  val cmd_hi_r       = RegInit(false.B)
+  val cmd_half_r     = RegInit(false.B)
   val chunk1_valid_r = RegInit(false.B)
   val chunk2_valid_r = RegInit(false.B)
   val multiplicand_r = Reg(UInt(xLen.W))
@@ -948,8 +964,8 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
     (sum, carry)
   }
 
-  private def absSigned(value: UInt): UInt = {
-    Mux(value(xLen - 1), (~value).asUInt + 1.U, value)
+  private def absOperand(value: UInt, signed: Bool): UInt = {
+    Mux(signed && value(xLen - 1), (~value).asUInt + 1.U, value)
   }
 
   private def chunkComesFirst(weightA: UInt, shiftA: UInt, weightB: UInt, shiftB: UInt): Bool = {
@@ -959,8 +975,16 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val a_abs = absSigned(req_a)
-  val b_abs = absSigned(req_b)
+  val op_fn = io.req.bits.uop.ctrl.op_fcn
+  val cmd_hi_seed =
+    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
+  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
+  val rhs_signed_seed = op_fn === FN_MULH
+  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
+
+  val a_abs = absOperand(req_a, lhs_signed_seed)
+  val b_abs = absOperand(req_b, rhs_signed_seed)
 
   val a_low_nonzero  = a_abs(21, 0) =/= 0.U
   val a_mid_nonzero  = a_abs(43, 22) =/= 0.U
@@ -977,8 +1001,6 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val chunk_seed        = Mux(choose_a_as_chunk, a_abs, b_abs)
   val multiplicand_seed = Mux(choose_a_as_chunk, b_abs, a_abs)
-  val sign_seed         = req_a(xLen - 1) ^ req_b(xLen - 1)
-
   val chunk_low_seed  = chunk_seed(21, 0)
   val chunk_mid_seed  = chunk_seed(43, 22)
   val chunk_high_seed = Cat(0.U(2.W), chunk_seed(63, 44))
@@ -1054,8 +1076,11 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
   val feedback0           = csa(acc_sum_r, acc_carry_r, chunk_sum_shifted)
   val feedback1           = csa(feedback0._1, feedback0._2, chunk_carry_shifted)
   val final_product       = feedback1._1 + feedback1._2
-  val final_mag_result    = final_product(xLen - 1, 0)
-  val final_result        = Mux(sign_r, (~final_mag_result).asUInt + 1.U, final_mag_result)
+  val signed_product      = Mux(sign_r, (~final_product).asUInt + 1.U, final_product)
+  val final_low_result    = signed_product(xLen - 1, 0)
+  val final_high_result   = signed_product(prodWidth - 1, xLen)
+  val final_word_result   = Cat(Fill(xLen - 32, final_low_result(31)), final_low_result(31, 0))
+  val final_result        = Mux(cmd_hi_r, final_high_result, Mux(cmd_half_r, final_word_result, final_low_result))
 
   when (state =/= sIdle) {
     r_uop.br_mask := GetNewBrMask(io.brupdate, r_uop)
@@ -1082,6 +1107,8 @@ class FoldedMule3NUnit(dataWidth: Int)(implicit p: Parameters)
           r_uop := io.req.bits.uop
           r_uop.br_mask := GetNewBrMask(io.brupdate, io.req.bits.uop)
           sign_r := sign_seed
+          cmd_hi_r := cmd_hi_seed
+          cmd_half_r := cmd_half_seed
           multiplicand_r := multiplicand_seed
           chunk0_r := chunk0_seed
           chunk1_r := chunk1_seed
@@ -1158,6 +1185,8 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val r_uop          = Reg(new MicroOp())
   val sign_r         = RegInit(false.B)
+  val cmd_hi_r       = RegInit(false.B)
+  val cmd_half_r     = RegInit(false.B)
   val multiplicand_r = Reg(UInt(xLen.W))
   val chunk0_r       = Reg(UInt(chunkWidth.W))
   val chunk1_r       = Reg(UInt(chunkWidth.W))
@@ -1186,8 +1215,8 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
     (sum, carry)
   }
 
-  private def absSigned(value: UInt): UInt = {
-    Mux(value(xLen - 1), (~value).asUInt + 1.U, value)
+  private def absOperand(value: UInt, signed: Bool): UInt = {
+    Mux(signed && value(xLen - 1), (~value).asUInt + 1.U, value)
   }
 
   private def chunkComesFirst(weightA: UInt, shiftA: UInt, weightB: UInt, shiftB: UInt): Bool = {
@@ -1214,8 +1243,16 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
   val req_a = io.req.bits.rs1_data(xLen - 1, 0)
   val req_b = io.req.bits.rs2_data(xLen - 1, 0)
 
-  val a_abs = absSigned(req_a)
-  val b_abs = absSigned(req_b)
+  val op_fn = io.req.bits.uop.ctrl.op_fcn
+  val cmd_hi_seed =
+    (op_fn === FN_MULH) || (op_fn === FN_MULHU) || (op_fn === FN_MULHSU)
+  val lhs_signed_seed = (op_fn === FN_MULH) || (op_fn === FN_MULHSU)
+  val rhs_signed_seed = op_fn === FN_MULH
+  val cmd_half_seed = io.req.bits.uop.ctrl.fcn_dw === DW_32
+  val sign_seed = (lhs_signed_seed && req_a(xLen - 1)) ^ (rhs_signed_seed && req_b(xLen - 1))
+
+  val a_abs = absOperand(req_a, lhs_signed_seed)
+  val b_abs = absOperand(req_b, rhs_signed_seed)
 
   val a_chunk0_nonzero = a_abs(12, 0) =/= 0.U
   val a_chunk1_nonzero = a_abs(25, 13) =/= 0.U
@@ -1236,8 +1273,6 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
 
   val chunk_seed        = Mux(choose_a_as_chunk, a_abs, b_abs)
   val multiplicand_seed = Mux(choose_a_as_chunk, b_abs, a_abs)
-  val sign_seed         = req_a(xLen - 1) ^ req_b(xLen - 1)
-
   val chunkSeed0 = chunk_seed(12, 0)
   val chunkSeed1 = chunk_seed(25, 13)
   val chunkSeed2 = chunk_seed(38, 26)
@@ -1334,8 +1369,11 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
   val feedback0           = csa(acc_sum_r, acc_carry_r, chunk_sum_shifted)
   val feedback1           = csa(feedback0._1, feedback0._2, chunk_carry_shifted)
   val final_product       = feedback1._1 + feedback1._2
-  val final_mag_result    = final_product(xLen - 1, 0)
-  val final_result        = Mux(sign_r, (~final_mag_result).asUInt + 1.U, final_mag_result)
+  val signed_product      = Mux(sign_r, (~final_product).asUInt + 1.U, final_product)
+  val final_low_result    = signed_product(xLen - 1, 0)
+  val final_high_result   = signed_product(prodWidth - 1, xLen)
+  val final_word_result   = Cat(Fill(xLen - 32, final_low_result(31)), final_low_result(31, 0))
+  val final_result        = Mux(cmd_hi_r, final_high_result, Mux(cmd_half_r, final_word_result, final_low_result))
 
   when (state =/= sIdle) {
     r_uop.br_mask := GetNewBrMask(io.brupdate, r_uop)
@@ -1362,6 +1400,8 @@ class FoldedMule5NUnit(dataWidth: Int)(implicit p: Parameters)
           r_uop := io.req.bits.uop
           r_uop.br_mask := GetNewBrMask(io.brupdate, io.req.bits.uop)
           sign_r := sign_seed
+          cmd_hi_r := cmd_hi_seed
+          cmd_half_r := cmd_half_seed
           multiplicand_r := multiplicand_seed
           chunk0_r := chunk0_seed
           chunk1_r := chunk1_seed

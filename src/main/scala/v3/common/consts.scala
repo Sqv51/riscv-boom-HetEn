@@ -260,6 +260,18 @@ trait ScalarOpConstants
   val uopMULE2N    = 110.U(UOPC_SZ.W)
   val uopMULE3N    = 111.U(UOPC_SZ.W)
   val uopMULE5N    = 112.U(UOPC_SZ.W)
+  val uopMULE2NH   = 113.U(UOPC_SZ.W)
+  val uopMULE2NHU  = 114.U(UOPC_SZ.W)
+  val uopMULE2NHSU = 115.U(UOPC_SZ.W)
+  val uopMULE2NW   = 116.U(UOPC_SZ.W)
+  val uopMULE3NH   = 117.U(UOPC_SZ.W)
+  val uopMULE3NHU  = 118.U(UOPC_SZ.W)
+  val uopMULE3NHSU = 119.U(UOPC_SZ.W)
+  val uopMULE3NW   = 120.U(UOPC_SZ.W)
+  val uopMULE5NH   = 121.U(UOPC_SZ.W)
+  val uopMULE5NHU  = 122.U(UOPC_SZ.W)
+  val uopMULE5NHSU = 123.U(UOPC_SZ.W)
+  val uopMULE5NW   = 124.U(UOPC_SZ.W)
 
   // The Bubble Instruction (Machine generated NOP)
   // Insert (XOR x0,x0,x0) which is different from software compiler
