@@ -921,10 +921,14 @@ class BoomCore()(implicit p: Parameters) extends BoomModule
     val exe_unit = exe_units(w)
     if (exe_unit.readsIrf) {
       if (exe_unit.supportedFuncUnits.muld) {
-        // Supress just-issued divides from issuing back-to-back, since it's an iterative divider.
-        // But it takes a cycle to get to the Exe stage, so it can't tell us it is busy yet.
-        val idiv_issued = iss_valids(iss_idx) && iss_uops(iss_idx).fu_code_is(FU_DIV)
-        fu_types = fu_types & RegNext(~Mux(idiv_issued, FU_DIV, 0.U))
+        // Suppress just-issued non-pipelined units from issuing back-to-back.
+        // It takes a cycle to get to the Exe stage, so they can't report busy yet.
+        val busy_shadow_fu =
+          Mux(iss_valids(iss_idx) && iss_uops(iss_idx).fu_code_is(FU_DIV),    FU_DIV,    0.U) |
+          Mux(iss_valids(iss_idx) && iss_uops(iss_idx).fu_code_is(FU_MULE2N), FU_MULE2N, 0.U) |
+          Mux(iss_valids(iss_idx) && iss_uops(iss_idx).fu_code_is(FU_MULE3N), FU_MULE3N, 0.U) |
+          Mux(iss_valids(iss_idx) && iss_uops(iss_idx).fu_code_is(FU_MULE5N), FU_MULE5N, 0.U)
+        fu_types = fu_types & RegNext(~busy_shadow_fu)
       }
 
       if (exe_unit.hasMem) {
